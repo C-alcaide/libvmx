@@ -1,4 +1,4 @@
-/*
+﻿/*
 * MIT License
 *
 * Copyright (c) 2025 Open Media Transport Contributors
@@ -24,14 +24,31 @@
 */
 
 #pragma once
+
+#ifdef __cplusplus
 #include <cstdint>
 #include <cstring>
+#else
+#include <stdint.h>
+#include <string.h>
+#endif
+
+#ifdef __cplusplus
 #include "thread_tasks.h"
+#else
+typedef struct ThreadTasks ThreadTasks;
+#endif
+
 #ifdef _MSC_VER
 #define VMX_API __declspec(dllexport)
+#define VMX_ALIGN_DECL(x) __declspec(align(x))
 #else
+#ifndef VMX_API
 #define VMX_API extern "C" __attribute__((visibility("default")))
 #endif
+#define VMX_ALIGN_DECL(x) __attribute__((aligned(x)))
+#endif
+
 #if defined(_M_ARM64) | defined(__arm64) | defined(__aarch64__)
 #define ARM64
 #endif
@@ -40,41 +57,43 @@
 #define AVX2 //Include AVX2 in all Intel builds as these functions will be dynamically called only if instruction set available.
 #endif
 
-const int VMX_SLICE_HEIGHT = 16;
-const int VMX_QUALITY_COUNT = 25;
-const int VMX_MAX_PLANES = 4;
+#define VMX_SLICE_HEIGHT 16
+#define VMX_QUALITY_COUNT 25
+#define VMX_MAX_PLANES 4
+#define VMX_DECODE_MATRIX_COUNT 64
+#define VMX_ENCODE_MATRIX_COUNT 192
 
 typedef unsigned long long buffer_t;
 typedef unsigned char       BYTE;
 
 typedef struct {
-	int width;
-	int height;
+int width;
+int height;
 } VMX_SIZE;
 
 typedef enum {
-	VMX_FORMAT_PROGRESSIVE,
-	VMX_FORMAT_INTERLACED
+VMX_FORMAT_PROGRESSIVE,
+VMX_FORMAT_INTERLACED
 } VMX_FORMAT;
 
 typedef enum {
-	VMX_ERR_OK,
-	VMX_ERR_UNKNOWN,
-	VMX_ERR_INVALID_CODEC_FORMAT,
-	VMX_ERR_INVALID_SLICE_COUNT,
-	VMX_ERR_BUFFER_OVERFLOW,
-	VMX_ERR_INVALID_INSTANCE,
-	VMX_ERR_INVALID_PARAMETERS
+VMX_ERR_OK,
+VMX_ERR_UNKNOWN,
+VMX_ERR_INVALID_CODEC_FORMAT,
+VMX_ERR_INVALID_SLICE_COUNT,
+VMX_ERR_BUFFER_OVERFLOW,
+VMX_ERR_INVALID_INSTANCE,
+VMX_ERR_INVALID_PARAMETERS
 } VMX_ERR;
 
 typedef enum {
-	VMX_PROFILE_DEFAULT = 0,
-	VMX_PROFILE_LQ = 33,
-	VMX_PROFILE_SQ = 66,
-	VMX_PROFILE_HQ = 99,
-	VMX_PROFILE_OMT_LQ = 133,
-	VMX_PROFILE_OMT_SQ = 166,
-	VMX_PROFILE_OMT_HQ = 199
+VMX_PROFILE_DEFAULT = 0,
+VMX_PROFILE_LQ = 33,
+VMX_PROFILE_SQ = 66,
+VMX_PROFILE_HQ = 99,
+VMX_PROFILE_OMT_LQ = 133,
+VMX_PROFILE_OMT_SQ = 166,
+VMX_PROFILE_OMT_HQ = 199
 } VMX_PROFILE;
 
 /**
@@ -82,118 +101,128 @@ typedef enum {
 * Undefined = BT601 for SD (height < 720) and BT709 for HD (height >= 720)
 */
 typedef enum {
-	VMX_COLORSPACE_UNDEFINED = 0,
-	VMX_COLORSPACE_BT601 = 601,
-	VMX_COLORSPACE_BT709 = 709
+VMX_COLORSPACE_UNDEFINED = 0,
+VMX_COLORSPACE_BT601 = 601,
+VMX_COLORSPACE_BT709 = 709
 } VMX_COLORSPACE;
 
 typedef enum {
-	VMX_CODEC_FORMAT_NONE,
-	VMX_CODEC_FORMAT_PROGRESSIVE,
-	VMX_CODEC_FORMAT_INTERLACED,
-	VMX_CODEC_FORMAT_EXTENDED
+VMX_CODEC_FORMAT_NONE,
+VMX_CODEC_FORMAT_PROGRESSIVE,
+VMX_CODEC_FORMAT_INTERLACED,
+VMX_CODEC_FORMAT_EXTENDED
 } VMX_CODEC_FORMAT;
 
 typedef enum {
-	VMX_IMAGE_UYVY,
-	VMX_IMAGE_YUY2,
-	VMX_IMAGE_NV12,
-	VMX_IMAGE_YV12,
-	VMX_IMAGE_YUVPLANAR422,
-	VMX_IMAGE_BGRA,
-	VMX_IMAGE_BGRX,
-	VMX_IMAGE_UYVA,
-	VMX_IMAGE_P216,
-	VMX_IMAGE_PA16,
+VMX_IMAGE_UYVY,
+VMX_IMAGE_YUY2,
+VMX_IMAGE_NV12,
+VMX_IMAGE_YV12,
+VMX_IMAGE_YUVPLANAR422,
+VMX_IMAGE_BGRA,
+VMX_IMAGE_BGRX,
+VMX_IMAGE_UYVA,
+VMX_IMAGE_P216,
+VMX_IMAGE_PA16,
 } VMX_IMAGE_FORMAT;
+
+typedef struct VMX_SLICE_DATA VMX_SLICE_DATA;
+typedef struct VMX_SLICE_SET VMX_SLICE_SET;
+typedef struct VMX_PLANE VMX_PLANE;
+typedef struct VMX_INSTANCE VMX_INSTANCE;
 
 struct VMX_SLICE_DATA
 {
-	unsigned char* Stream;
-	unsigned char* StreamPos;
-	int MaxStreamLength;
-	int StreamLength;
-	//buffer_t BitsLeft;
-	int BitsLeft; //Bad data may lead to wraparound if unsigned. Going negative is preferred
-	buffer_t Temp;
-	buffer_t TempRead;
-	VMX_SIZE Size[3];
+unsigned char* Stream;
+unsigned char* StreamPos;
+int MaxStreamLength;
+int StreamLength;
+//buffer_t BitsLeft;
+int BitsLeft; //Bad data may lead to wraparound if unsigned. Going negative is preferred
+buffer_t Temp;
+buffer_t TempRead;
+VMX_SIZE Size[3];
 };
 
 struct VMX_SLICE_SET
 {
-	VMX_SLICE_DATA DC;
-	VMX_SLICE_DATA AC;
-	int Offset[VMX_MAX_PLANES];
-	int Offset16[VMX_MAX_PLANES]; //Offset for working with 16bit data
-	VMX_SIZE PixelSize; //Size in pixels of the slice, for copying from source image data. Due to alignment last slice will be only 8 pixels height for 1080 for example.
-	VMX_SIZE PixelSizeInterlaced; //Same as above but for second field alignment adjustment at the mid point.
-	int LowerField; //=1 when this is a lower field slice
-	__declspec(align(64)) short TempBlock[128];
-	__declspec(align(64)) short TempBlock2[128];
-	__declspec(align(64)) short TempBlock3[128];
+VMX_SLICE_DATA DC;
+VMX_SLICE_DATA AC;
+int Offset[VMX_MAX_PLANES];
+int Offset16[VMX_MAX_PLANES]; //Offset for working with 16bit data
+VMX_SIZE PixelSize; //Size in pixels of the slice, for copying from source image data. Due to alignment last slice will be only 8 pixels height for 1080 for example.
+VMX_SIZE PixelSizeInterlaced; //Same as above but for second field alignment adjustment at the mid point.
+int LowerField; //=1 when this is a lower field slice
+VMX_ALIGN_DECL(64) short TempBlock[128];
+VMX_ALIGN_DECL(64) short TempBlock2[128];
+VMX_ALIGN_DECL(64) short TempBlock3[128];
 };
 
 struct VMX_PLANE
 {
-	int Index;
-	VMX_SIZE Size;
-	int Stride; //Double this when dealing with 16bit data
-	BYTE* Data;
-	BYTE* DataLowerPreview;
+int Index;
+VMX_SIZE Size;
+int Stride; //Double this when dealing with 16bit data
+BYTE* Data;
+BYTE* DataLowerPreview;
 };
 
 struct VMX_INSTANCE
 {
-	int avx2;
-	VMX_FORMAT Format;
-	VMX_PROFILE Profile;
-	VMX_COLORSPACE ColorSpace;
+int avx2;
+VMX_FORMAT Format;
+VMX_PROFILE Profile;
+VMX_COLORSPACE ColorSpace;
 
-	int Quality;
-	int MinQuality;
-	int DCShift;
+int Quality;
+int MinQuality;
+int DCShift;
 
-	unsigned short* DecodeQualityPresets[VMX_QUALITY_COUNT];
-	unsigned short* EncodeQualityPresets[VMX_QUALITY_COUNT];
-	unsigned short* DecodeMatrix;
-	unsigned short* EncodeMatrix;
+unsigned short* DecodeQualityPresets[VMX_QUALITY_COUNT];
+unsigned short* EncodeQualityPresets[VMX_QUALITY_COUNT];
+unsigned short* DecodeMatrix;
+unsigned short* EncodeMatrix;
 
-	unsigned short* DecodeQualityPresets256[VMX_QUALITY_COUNT];
-	unsigned short* EncodeQualityPresets256[VMX_QUALITY_COUNT];
-	unsigned short* DecodeMatrix256;
-	unsigned short* EncodeMatrix256;
+unsigned short* DecodeQualityPresets256[VMX_QUALITY_COUNT];
+unsigned short* EncodeQualityPresets256[VMX_QUALITY_COUNT];
+unsigned short* DecodeMatrix256;
+unsigned short* EncodeMatrix256;
 
-	VMX_PLANE Planes[VMX_MAX_PLANES];
-	int SliceCount;
-	int AlignedHeight;
-	VMX_SLICE_SET** Slices;
-	int TargetBytesPerFrameMin;
-	int TargetBytesPerFrameMax;
-	int Threads;
-	ThreadTasks * Tasks;
-	VMX_SIZE PreviewSize;
-	VMX_SIZE PreviewSizeInterlaced;
+VMX_PLANE Planes[VMX_MAX_PLANES];
+int SliceCount;
+int AlignedHeight;
+VMX_SLICE_SET** Slices;
+int TargetBytesPerFrameMin;
+int TargetBytesPerFrameMax;
+int Threads;
+ThreadTasks * Tasks;
+VMX_SIZE PreviewSize;
+VMX_SIZE PreviewSizeInterlaced;
 
-	BYTE* ImageData;
-	int ImageStride;
+BYTE* ImageData;
+int ImageStride;
 
-	BYTE* ImageDataU;
-	int ImageStrideU;
+BYTE* ImageDataU;
+int ImageStrideU;
 
-	BYTE* ImageDataV;
-	int ImageStrideV;
+BYTE* ImageDataV;
+int ImageStrideV;
 
-	BYTE* ImageDataA;
-	int ImageStrideA;
+BYTE* ImageDataA;
+int ImageStrideA;
 
-	VMX_IMAGE_FORMAT ImageFormat;
+VMX_IMAGE_FORMAT ImageFormat;
 };
 
-const int VMX_DECODE_MATRIX_COUNT = 64;
-const int VMX_ENCODE_MATRIX_COUNT = 192;
+typedef struct VMX_SLICE_DATA VMX_SLICE_DATA;
+typedef struct VMX_SLICE_SET VMX_SLICE_SET;
+typedef struct VMX_PLANE VMX_PLANE;
+typedef struct VMX_INSTANCE VMX_INSTANCE;
 
 //Public exports
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 /**
 * Create a new instance of the codec.
@@ -351,7 +380,7 @@ VMX_API VMX_ERR VMX_DecodePreviewBGRX(VMX_INSTANCE* instance, BYTE* dst, int str
 * Same as VMX_DecodePreviewBGRA except for UYVY output
 * @param[in] instance The instance created using VMX_Create
 * @param[in] dst The destination buffer
-* @param[in] stride The stride in bytes of each row of pixels
+* @param[in] stride in bytes of each row of pixels
 */
 VMX_API VMX_ERR VMX_DecodePreviewUYVY(VMX_INSTANCE* instance, BYTE* dst, int stride);
 
@@ -359,7 +388,7 @@ VMX_API VMX_ERR VMX_DecodePreviewUYVY(VMX_INSTANCE* instance, BYTE* dst, int str
 * Same as VMX_DecodePreviewBGRA except for UYVA output
 * @param[in] instance The instance created using VMX_Create
 * @param[in] dst The destination buffer
-* @param[in] stride The stride in bytes of each row of pixels
+* @param[in] stride in bytes of each row of pixels
 */
 VMX_API VMX_ERR VMX_DecodePreviewUYVA(VMX_INSTANCE* instance, BYTE* dst, int stride);
 
@@ -367,7 +396,7 @@ VMX_API VMX_ERR VMX_DecodePreviewUYVA(VMX_INSTANCE* instance, BYTE* dst, int str
 * Same as VMX_DecodePreviewBGRA except for YUY2 output
 * @param[in] instance The instance created using VMX_Create
 * @param[in] dst The destination buffer
-* @param[in] stride The stride in bytes of each row of pixels
+* @param[in] stride in bytes of each row of pixels
 */
 VMX_API VMX_ERR VMX_DecodePreviewYUY2(VMX_INSTANCE* instance, BYTE* dst, int stride);
 
@@ -549,8 +578,11 @@ VMX_API int VMX_GetThreads(VMX_INSTANCE* instance);
 VMX_API void VMX_SetThreads(VMX_INSTANCE* instance, int numThreads);
 
 VMX_API int VMX_Test(VMX_INSTANCE* instance, short* src, short* dst);
+
 //Private functions
 void VMX_ResetData(VMX_SLICE_DATA* s);
 void VMX_ResetStream(VMX_INSTANCE* instance);
 
-
+#ifdef __cplusplus
+}
+#endif
